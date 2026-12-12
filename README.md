@@ -1,5 +1,7 @@
 # 窗口居中（WindowCenter）
 
+> **下载**：[Releases](https://github.com/Ciallooooo/WindowCenter/releases/latest) → `WindowCenter.exe`，54 KB 单文件，双击即用。
+
 一个把任意窗口挪到屏幕正中央的小工具。**只移动位置，不改动尺寸**，不注入、不挂钩、不后台常驻。
 
 - **单文件 exe，54 KB**，双击即用；Win10 / Win11 自带运行库，**不需要安装任何东西**
