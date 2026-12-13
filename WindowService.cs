@@ -154,4 +154,40 @@ internal static class WindowService
 
         return ok ? CenterResult.Success : CenterResult.Failed;
     }
+
+    /// <summary>取窗口在"还原状态"下的左上角（最小化/最大化时依然有效）。</summary>
+    public static bool TryGetNormalPosition(IntPtr hwnd, out int left, out int top)
+    {
+        left = 0;
+        top = 0;
+
+        var wp = new WINDOWPLACEMENT
+        {
+            length = Marshal.SizeOf<WINDOWPLACEMENT>()
+        };
+        if (!Native.GetWindowPlacement(hwnd, ref wp)) return false;
+
+        left = wp.rcNormalPosition.Left;
+        top = wp.rcNormalPosition.Top;
+        return true;
+    }
+
+    /// <summary>该物理坐标点是否落在某块显示器的工作区内。</summary>
+    public static bool IsPointOnAnyScreen(int x, int y)
+    {
+        var areas = new List<RECT>();
+        Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero,
+            (IntPtr hMon, IntPtr hdc, ref RECT rect, IntPtr data) =>
+            {
+                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (Native.GetMonitorInfoW(hMon, ref info)) areas.Add(info.rcWork);
+                return true;
+            }, IntPtr.Zero);
+
+        foreach (var a in areas)
+        {
+            if (x >= a.Left && x < a.Right && y >= a.Top && y < a.Bottom) return true;
+        }
+        return false;
+    }
 }

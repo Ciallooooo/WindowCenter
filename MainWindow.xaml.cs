@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
     private static readonly Brush SubBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x90, 0x9B));
 
     private bool _busy;
+    private IntPtr _hwnd = IntPtr.Zero;
 
     public MainWindow()
     {
@@ -61,6 +63,39 @@ public partial class MainWindow : Window
         };
 
         PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    // ── 窗口位置记忆 ────────────────────────────────────────────
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _hwnd = new WindowInteropHelper(this).Handle;
+        RestoreWindowPosition();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_hwnd != IntPtr.Zero && WindowService.TryGetNormalPosition(_hwnd, out int left, out int top))
+            Settings.SaveWindowPosition(left, top);
+    }
+
+    private void RestoreWindowPosition()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+
+        // 标题栏上取一个点做可见性判断，避免记住的位置落在已拔掉的显示器上
+        if (Settings.TryLoadWindowPosition(out int left, out int top)
+            && WindowService.IsPointOnAnyScreen(left + 80, top + 36))
+        {
+            Native.SetWindowPos(_hwnd, IntPtr.Zero, left, top, 0, 0,
+                Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+            return;
+        }
+
+        // 首次运行，或上次的位置已失效 → 居中显示
+        WindowService.Center(_hwnd);
     }
 
     // ── 列表刷新 ────────────────────────────────────────────────
@@ -219,6 +254,27 @@ public partial class MainWindow : Window
     {
         Refresh();
         Toast("列表已刷新", SubBrush);
+    }
+
+    private void CenterSelf_Click(object sender, RoutedEventArgs e)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+
+        switch (WindowService.Center(_hwnd))
+        {
+            case CenterResult.Success:
+                Toast("本窗口已居中", AccentBrush);
+                break;
+            case CenterResult.AlreadyCentered:
+                Toast("本窗口已在屏幕中央", SubBrush);
+                break;
+            case CenterResult.Minimized:
+                Toast("窗口已最小化，请先还原", WarnBrush);
+                break;
+            default:
+                Toast("本窗口居中失败", WarnBrush);
+                break;
+        }
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
